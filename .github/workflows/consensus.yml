@@ -1,0 +1,40 @@
+name: Motoko
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  consensus:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: self
+          persist-credentials: false
+      - id: standard
+        run: echo "ref=$(head -1 self/consensus-ref)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: Adapton/adapton-consensus
+          ref: ${{ steps.standard.outputs.ref }}
+          path: consensus
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned compiler and WASI runtime
+        run: |
+          curl -fsSL --retry 3 https://github.com/caffeinelabs/motoko/releases/download/2.3.1/motoko-Linux-x86_64-2.3.1.tar.gz -o moc.tgz
+          echo "0682f4e06f01cfec0b2319fee87557164e00cbb9d0377633f5620da2410105df  moc.tgz" | sha256sum -c -
+          mkdir compiler
+          tar xzf moc.tgz -C compiler
+          echo "$PWD/compiler" >> "$GITHUB_PATH"
+          python3 -m pip install wasmtime==51.0.0
+      - name: Require consensus v4
+        run: test "$(cat consensus/standard/VERSION)" = 4
+      - working-directory: self
+        shell: bash
+        run: |
+          moc -r tests/Smoke.mo
+          if moc -r tests/Conflict.mo > "$RUNNER_TEMP/conflict.log" 2>&1; then exit 1; fi
+          grep -F 'conflicting active writes' "$RUNNER_TEMP/conflict.log"
+          python3 tests/check.py ../consensus | tee -a "$GITHUB_STEP_SUMMARY"
