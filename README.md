@@ -36,7 +36,7 @@ Tested with Motoko 2.3.1, Python 3.12 and Wasmtime 51.0.0 on Linux.
 
 ```sh
 git clone https://github.com/Adapton/adapton-consensus.git ../consensus
-git -C ../consensus checkout db1d6eec3a7b597cdb40956d34e5b89cebe279af
+git -C ../consensus checkout 13f25038fbc65cb9e0bd8f425cfeee2b8fafd87b
 python3 -m pip install wasmtime==51.0.0
 moc -r tests/Smoke.mo
 python3 tests/check.py ../consensus
@@ -48,7 +48,7 @@ fragments from the bounded debug printer and groups the Motoko JSON records
 by part. The upstream checker compares the outputs and normalized histories.
 It selects Motoko in memory. The experiments receive no expected histories.
 CI follows `consensus-ref`. Initial validation used standard v4 at
-`db1d6eec3a7b597cdb40956d34e5b89cebe279af`.
+`13f25038fbc65cb9e0bd8f425cfeee2b8fafd87b`.
 
 The driver covers the small type-checking workload, balanced chunk merge
 sort and both list-tree edit paths with and without sorting. The engine is an in-memory research
@@ -72,5 +72,5 @@ apply the same 24 edits. One edits the input tree directly and the other
 edits the list that feeds it. The checker compares all 25 outputs per
 mode, the full normalized history, span placement and operation counts.
 
-CI follows `consensus-ref`. While that checkout is v3, a second step
-checks all five experiments at the pinned v4 revision above.
+CI follows `consensus-ref`. It requires v4 and verifies all five
+experiment names and modes before comparing results.

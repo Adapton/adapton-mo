@@ -29,25 +29,12 @@ jobs:
           tar xzf moc.tgz -C compiler
           echo "$PWD/compiler" >> "$GITHUB_PATH"
           python3 -m pip install wasmtime==51.0.0
+      - name: Require consensus v4
+        run: test "$(cat consensus/standard/VERSION)" = 4
       - working-directory: self
         shell: bash
         run: |
           moc -r tests/Smoke.mo
+          if moc -r tests/Conflict.mo > "$RUNNER_TEMP/conflict.log" 2>&1; then exit 1; fi
+          grep -F 'conflicting active writes' "$RUNNER_TEMP/conflict.log"
           python3 tests/check.py ../consensus | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Detect standard version
-        id: version
-        run: echo "current=$(cat consensus/standard/VERSION)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-        if: steps.version.outputs.current == '3'
-        with:
-          repository: Adapton/adapton-consensus
-          ref: db1d6eec3a7b597cdb40956d34e5b89cebe279af
-          path: v4
-          persist-credentials: false
-      - name: Check the complete v4 suite while upstream main is v3
-        if: steps.version.outputs.current == '3'
-        working-directory: self
-        shell: bash
-        run: |
-          python3 tests/check.py ../v4 | tee -a "$GITHUB_STEP_SUMMARY"

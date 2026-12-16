@@ -248,13 +248,52 @@ module {
         }
       }
     };
+    // Only active writers constrain reallocation. Completed writers
+    // participate in the ordinary dirtying and repair protocol.
+    func checkWrite(s : Slot<V>, k : Key<V>) {
+      var fs = stack;
+      loop {
+        switch fs {
+          case null return;
+          case (?(f,tail)) {
+            if (f.id.0 == s.name) P.trap("cannot replace active thunk");
+            var es = s.readers;
+            label scan loop {
+              switch es {
+                case null break scan;
+                case (?(e,rest)) {
+                  if (e.live and e.src == f.id) {
+                    switch (e.action) {
+                      case (#put seen) {
+                        if (not same(seen,k)) P.trap("conflicting active writes")
+                      };
+                      case _ {}
+                    }
+                  };
+                  es := rest
+                }
+              }
+            };
+            fs := tail
+          }
+        }
+      }
+    };
     func allocate(x : Text,k : Key<V>,body : ?(() -> V),poke : Bool) {
       let m = tick();
       let s = slot(x);
       let old = s.node;
       let changed = switch old { case null true; case (?n) not same(k,n.key) };
       if (changed) {
-        switch old { case (?n) { if (not logging) unlink(n.trace) }; case null {} };
+        switch old { case (?n) {
+          switch (n.key,k) {
+            case (#cell _,#thunk _) P.trap("conflicting node kinds");
+            case (#thunk _,#cell _) P.trap("conflicting node kinds");
+            case _ {}
+          };
+          checkWrite(s,k);
+          if (not logging) unlink(n.trace)
+        }; case null {} };
         let n : Node<V> = { key=k; body; space=scope; var version=m; var result=null; var trace=null };
         s.node := ?n;
         logNode(x,n);
