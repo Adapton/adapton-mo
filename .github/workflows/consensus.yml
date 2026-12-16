@@ -33,4 +33,6 @@ jobs:
         shell: bash
         run: |
           moc -r tests/Smoke.mo
+          if moc -r tests/Conflict.mo > "$RUNNER_TEMP/conflict.log" 2>&1; then exit 1; fi
+          grep -F 'conflicting active writes' "$RUNNER_TEMP/conflict.log"
           python3 tests/check.py ../consensus | tee -a "$GITHUB_STEP_SUMMARY"

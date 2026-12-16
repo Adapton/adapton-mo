@@ -1,5 +1,10 @@
 # adapton-mo
 
+This initial implementation targets standard v3. CI pins the last v3
+commit because the upstream default branch now requires two new sorts.
+For the checks below, use the pinned tree after cloning the standard
+with `git -C ../consensus checkout "$(cat consensus-ref)"`.
+
 A Motoko library for named incremental computation. A graph lives in a
 single `Engine<V>`. Use a variant for `V` when the graph contains several
 kinds of values. The library needs only the compiler's primitive module.
@@ -47,7 +52,7 @@ fragments from the bounded debug printer and groups the Motoko JSON records
 by part. The upstream checker compares the outputs and normalized histories.
 It selects Motoko in memory. The experiments receive no expected histories.
 CI follows `consensus-ref`. Initial validation used standard v3 at
-`f881020037601a828ae92e771eff4e083b126b15`.
+`c405797dc6774463b06d627e6d7510222609516a`.
 
 The driver covers the small type-checking workload, balanced chunk merge
 sort and both list-tree edit paths. The engine is an in-memory research
