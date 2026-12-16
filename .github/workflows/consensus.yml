@@ -38,3 +38,21 @@ jobs:
           if moc -r tests/Conflict.mo > "$RUNNER_TEMP/conflict.log" 2>&1; then exit 1; fi
           grep -F 'conflicting active writes' "$RUNNER_TEMP/conflict.log"
           python3 tests/check.py ../consensus | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'import A "mo:adapton"; let _ = A.decimal;\n' > "$RUNNER_TEMP/Import.mo"
+          moc --package adapton src --check "$RUNNER_TEMP/Import.mo"
+  tag:
+    needs: consensus
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.event.before == '9473475d3e98dea3d063ca188e5e79cbdb09c5ad' &&
+      startsWith(github.event.head_commit.message, 'Release v0.1.0 for consensus v4')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create v0.1.0 on the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref=refs/tags/v0.1.0 -f sha="$GITHUB_SHA"

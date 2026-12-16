@@ -30,6 +30,18 @@ must distinguish different bodies and varying captures under that name.
 Use immutable values with structural equality. Keep evaluation synchronous
 and deterministic. The engine traps on cycles and invalid reads.
 
+## Install v0.1.0
+
+This release targets [Adapton consensus v4](https://github.com/Adapton/adapton-consensus/tree/v4).
+
+For a local checkout, use the package mapping below and
+`import A "mo:adapton"` in your program.
+
+```sh
+git clone --branch v0.1.0 --depth 1 https://github.com/Adapton/adapton-mo.git adapton-mo
+moc --package adapton adapton-mo/src --check Main.mo
+```
+
 ## Crossover plots
 
 For 32,768 values and 16 edits, the DCG ran 3.48× as fast as repeated sorting for **full output**
