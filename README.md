@@ -36,6 +36,7 @@ Tested with Motoko 2.3.1, Python 3.12 and Wasmtime 51.0.0 on Linux.
 
 ```sh
 git clone https://github.com/Adapton/adapton-consensus.git ../consensus
+git -C ../consensus checkout c1d44c94d69f77a52b2fd9fa41f0b0c4f3102f87
 python3 -m pip install wasmtime==51.0.0
 moc -r tests/Smoke.mo
 python3 tests/check.py ../consensus
@@ -46,11 +47,11 @@ parameters, compiles it to WASI WebAssembly and runs it locally. It rejoins
 fragments from the bounded debug printer and groups the Motoko JSON records
 by part. The upstream checker compares the outputs and normalized histories.
 It selects Motoko in memory. The experiments receive no expected histories.
-CI follows `consensus-ref`. Initial validation used standard v3 at
-`f881020037601a828ae92e771eff4e083b126b15`.
+CI follows `consensus-ref`. Initial validation used standard v4 at
+`c1d44c94d69f77a52b2fd9fa41f0b0c4f3102f87`.
 
 The driver covers the small type-checking workload, balanced chunk merge
-sort and both list-tree edit paths. The engine is an in-memory research
+sort and both list-tree edit paths with and without sorting. The engine is an in-memory research
 implementation. It does not provide stable upgrade storage, distributed
 execution, graph garbage collection or a deployed canister. The WASI
 harness measures semantic agreement, not canister cost.
@@ -60,3 +61,15 @@ The algorithms are adapted to Motoko from
 [adapton-rkt](https://github.com/Adapton/adapton-rkt) and the
 [shared drivers](https://github.com/Adapton/adapton-consensus).
 Apache-2.0, see LICENSE.
+
+## Consensus v4
+
+The six workloads include the original balanced merge sort. In
+`mergesort-tree` and `mergesort-list`, the reduction sorts each leaf
+chunk and lazily merges the two streams at each separator. Both modes
+apply the same 24 edits. One edits the input tree directly and the other
+edits the list that feeds it. The checker compares all 25 outputs per
+mode, the full normalized history, span placement and operation counts.
+
+CI follows `consensus-ref`. While that checkout is v3, a second step
+checks the two new experiments at the pinned v4 revision above.

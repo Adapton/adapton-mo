@@ -3,6 +3,53 @@ import C "Common";
 import P "mo:⛔";
 
 module {
+  public class Sorter(g : C.Graph,k : Nat) {
+    var elements = 0;
+    var chunks = 0;
+    var merged = 0;
+    public func sortLeaf(s : Text,vs : C.Chunk,nil : Text) : C.Value {
+      elements += vs.size(); chunks += 1;
+      g.poke("chunkElements",#nat elements); g.poke("chunks",#nat chunks);
+      // Stable insertion sort within a single leaf.
+      let buf = P.Array_init<C.Entry>(vs.size(),("",0));
+      for (i in vs.keys()) {
+        var j = i;
+        while (j > 0 and buf[j-1].1 > vs[i].1) { buf[j] := buf[j-1]; j -= 1 };
+        buf[j] := vs[i]
+      };
+      #stream (?(s,P.Array_tabulate<C.Entry>(vs.size(),func i = buf[i]),nil))
+    };
+    func advance(c : C.Stream,i : Nat) : (C.Stream,Nat) {
+      let (_,xs,t) = C.un(c);
+      if (i+1 < xs.size()) (c,i+1) else (C.stream(g.force(t)),0)
+    };
+    public func merge(a : C.Stream,i0 : Nat,b : C.Stream,j0 : Nat,nil : Text) : C.Value {
+      var x = a; var y = b; var i = i0; var j = j0;
+      var acc : C.Chunk = [];
+      func bump() { merged += acc.size(); g.poke("chunkMerged",#nat merged) };
+      loop {
+        if (x == null and y == null) {
+          if (acc.size() == 0) return #stream null;
+          bump(); return #stream (?(acc[0].0,acc,nil))
+        };
+        let takeX = y == null or (x != null and C.un(x).1[i].1 <= C.un(y).1[j].1);
+        let e = if (takeX) C.un(x).1[i] else C.un(y).1[j];
+        if (acc.size() > 0 and C.boundary(e.0,k)) {
+          bump();
+          let args = (x,i,y,j);
+          let next = g.thunk(e.0,debug_show args,func() = merge(args.0,args.1,args.2,args.3,nil));
+          return #stream (?(acc[0].0,acc,next))
+        };
+        acc := C.concat(acc,[e]);
+        if (takeX) {
+          let (z,p) = advance(x,i); x := z; i := p
+        } else {
+          let (z,p) = advance(y,j); y := z; j := p
+        }
+      }
+    };
+  };
+
   public func run(n : Nat,k : Nat,seed : Nat,extra : Nat,removals : [Nat]) {
     let g = C.graph();
     let limit = k+extra;
@@ -32,55 +79,12 @@ module {
     };
     flush();
     let head = C.build(g,inputs);
-    var elements = 0;
-    var chunks = 0;
-    var merged = 0;
-    func sortLeaf(s : Text,vs : C.Chunk,nil : Text) : C.Value {
-      elements += vs.size(); chunks += 1;
-      g.poke("chunkElements",#nat elements); g.poke("chunks",#nat chunks);
-      // Stable insertion sort within a single leaf.
-      let buf = P.Array_init<C.Entry>(vs.size(),("",0));
-      for (i in vs.keys()) {
-        var j = i;
-        while (j > 0 and buf[j-1].1 > vs[i].1) { buf[j] := buf[j-1]; j -= 1 };
-        buf[j] := vs[i]
-      };
-      #stream (?(s,P.Array_tabulate<C.Entry>(vs.size(),func i = buf[i]),nil))
-    };
-    func advance(c : C.Stream,i : Nat) : (C.Stream,Nat) {
-      let (_,xs,t) = C.un(c);
-      if (i+1 < xs.size()) (c,i+1) else (C.stream(g.force(t)),0)
-    };
-    func merge(a : C.Stream,i0 : Nat,b : C.Stream,j0 : Nat,nil : Text) : C.Value {
-      var x = a; var y = b; var i = i0; var j = j0;
-      var acc : C.Chunk = [];
-      func bump() { merged += acc.size(); g.poke("chunkMerged",#nat merged) };
-      loop {
-        if (x == null and y == null) {
-          if (acc.size() == 0) return #stream null;
-          bump(); return #stream (?(acc[0].0,acc,nil))
-        };
-        let takeX = y == null or (x != null and C.un(x).1[i].1 <= C.un(y).1[j].1);
-        let e = if (takeX) C.un(x).1[i] else C.un(y).1[j];
-        if (acc.size() > 0 and C.boundary(e.0,k)) {
-          bump();
-          let args = (x,i,y,j);
-          let next = g.thunk(e.0,debug_show args,func() = merge(args.0,args.1,args.2,args.3,nil));
-          return #stream (?(acc[0].0,acc,next))
-        };
-        acc := C.concat(acc,[e]);
-        if (takeX) {
-          let (z,p) = advance(x,i); x := z; i := p
-        } else {
-          let (z,p) = advance(y,j); y := z; j := p
-        }
-      }
-    };
+    let sorter = Sorter(g,k);
     func balanced(xs : C.Link,len : Nat,nil : Text) : C.Value {
       let (s,vs,next) = C.un(xs);
       if (len <= 1) {
         if (vs.size() == 0) return #stream null;
-        return g.memo(A.call("chunkSort",s),debug_show(s,vs,nil),func() = sortLeaf(s,vs,nil))
+        return g.memo(A.call("chunkSort",s),debug_show(s,vs,nil),func() = sorter.sortLeaf(s,vs,nil))
       };
       let lo = if (len < 3) 1 else len/3;
       var c = next; var best = 0; var ys : C.Link = null;
@@ -96,7 +100,7 @@ module {
       let split = C.un(right).0;
       let l = g.memo(A.call(split,"CL"),debug_show(xs,cut),func() = balanced(xs,cut,nil));
       let r = g.memo(A.call(split,"CR"),debug_show(right,len,cut),func() = balanced(right,len-cut,nil));
-      g.within<C.Value>(A.call("cmerge",split),func() = merge(C.stream(l),0,C.stream(r),0,nil))
+      g.within<C.Value>(A.call("cmerge",split),func() = sorter.merge(C.stream(l),0,C.stream(r),0,nil))
     };
     let sorted = g.within<Text>("mergeSort",func() {
       let nil = C.nil(g);

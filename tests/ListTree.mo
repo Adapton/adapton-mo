@@ -1,11 +1,13 @@
+import Merge "Merge";
 import A "../src/lib";
 import C "Common";
 import P "mo:⛔";
 
 module {
   type Step = (Text,Text,Text,Text,Bool);
-  public func run(treeMode : Bool,n : Nat,k : Nat,seed : Nat,edits : [C.Edit]) {
+  public func run(sorting : Bool,treeMode : Bool,n : Nat,k : Nat,seed : Nat,edits : [C.Edit]) {
     let g = C.graph();
+    let sorter = Merge.Sorter(g,k);
     let raw = C.raw(n,seed);
     let head = C.build(g,P.Array_tabulate<(Text,C.Chunk)>(n,func i = (raw[i].0,[raw[i]])));
     let nil = C.nil(g);
@@ -58,11 +60,16 @@ module {
     func reduce(x : Text) : C.Stream {
       let node = C.tree(g.get(x));
       switch node {
-        case (#leaf(s,xs)) ?(s,xs,nil);
+        case (#leaf(s,xs)) {
+          if (not sorting) return ?(s,xs,nil);
+          C.stream(g.memo(A.call("chunkSort",s),debug_show(s,xs,nil),
+            func() = sorter.sortLeaf(s,xs,nil)))
+        };
         case (#fork(s,l,r)) C.stream(g.memo(s,debug_show node,func() {
           let a = reduce(l);
           let b = reduce(r);
-          g.within<C.Value>(A.call("append",s),func() = append(a,b))
+          if (sorting) g.within<C.Value>(A.call("cmerge",s),func() = sorter.merge(a,0,b,0,nil))
+          else g.within<C.Value>(A.call("append",s),func() = append(a,b))
         }))
       }
     };

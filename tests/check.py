@@ -18,9 +18,10 @@ def program(ex):
     arg = "[" + ",".join(f"({i},{json.dumps(v)})" for i, v in edits) + "]"
     if name == "typecheck" and ex["shape"] == "small":
         return "Typecheck", f"{n},{k},{arg}"
-    if name in ("listtree-list", "listtree-tree"):
-        tree = str(ex["mode"] == "tree").lower()
-        return "ListTree", f'{tree},{n},{k},{ex["seed"]},{arg}'
+    if name in ("listtree-list", "listtree-tree", "mergesort-list", "mergesort-tree"):
+        tree = str(ex["mode"].endswith("tree")).lower()
+        sorting = str(ex["mode"].startswith("sort-")).lower()
+        return "ListTree", f'{sorting},{tree},{n},{k},{ex["seed"]},{arg}'
     raise ValueError(name)
 
 
