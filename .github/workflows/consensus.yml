@@ -1,5 +1,11 @@
 name: Motoko
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', '**/*.svg', '**/*.png']
+  pull_request:
+    paths-ignore: ['**/*.md', '**/*.svg', '**/*.png']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -29,8 +35,8 @@ jobs:
           tar xzf moc.tgz -C compiler
           echo "$PWD/compiler" >> "$GITHUB_PATH"
           python3 -m pip install wasmtime==51.0.0
-      - name: Require consensus v4
-        run: test "$(cat consensus/standard/VERSION)" = 4
+      - name: Require consensus v6
+        run: test "$(cat consensus/standard/VERSION)" = 6
       - working-directory: self
         shell: bash
         run: |

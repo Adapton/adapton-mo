@@ -32,7 +32,7 @@ and deterministic. The engine traps on cycles and invalid reads.
 
 ## Install v0.1.0
 
-This release targets [Adapton consensus v4](https://github.com/Adapton/adapton-consensus/tree/v4).
+The original release targets [Adapton consensus v4](https://github.com/Adapton/adapton-consensus/tree/v4).
 
 For a local checkout, use the package mapping below and
 `import A "mo:adapton"` in your program.
@@ -114,7 +114,7 @@ Tested with Motoko 2.3.1, Python 3.12 and Wasmtime 51.0.0 on Linux.
 
 ```sh
 git clone https://github.com/Adapton/adapton-consensus.git ../consensus
-git -C ../consensus checkout 13f25038fbc65cb9e0bd8f425cfeee2b8fafd87b
+git -C ../consensus checkout "$(cat consensus-ref)"
 python3 -m pip install wasmtime==51.0.0
 moc -r tests/Smoke.mo
 python3 tests/check.py ../consensus
@@ -140,7 +140,12 @@ The algorithms are adapted to Motoko from
 [shared drivers](https://github.com/Adapton/adapton-consensus).
 Apache-2.0, see LICENSE.
 
-## Consensus v4
+## Consensus v6
+
+CI checks all eight manifest experiments and 155 general-chunking histories
+covering 4,499 demands. The native engine runs the rename, scope and grid
+programs supplied by the pinned consensus checkout. The checker compares
+outputs and histories independently. Timing has no pass threshold.
 
 Version 4 checks five experiments. The two tree-based sorts replace the
 original linear-scan merge sort, which remains available for v3. In
@@ -149,6 +154,3 @@ chunk and lazily merges the two streams at each separator. Both modes
 apply the same 24 edits. One edits the input tree directly and the other
 edits the list that feeds it. The checker compares all 25 outputs per
 mode, the full normalized history, span placement and operation counts.
-
-CI follows `consensus-ref`. It requires v4 and verifies all five
-experiment names and modes before comparing results.
