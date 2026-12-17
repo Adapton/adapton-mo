@@ -27,6 +27,15 @@ def program(ex):
 
 def run(ex, d):
     driver, args = program(ex)
+    evaluate(driver, args, d)
+
+
+def portable_batch(dirs):
+    for d in dirs:
+        evaluate("Portable", json.dumps((d / "program").read_text()), d)
+
+
+def evaluate(driver, args, d):
     binary = d / "experiment.wasm"
     with tempfile.NamedTemporaryFile(mode="w", suffix=".mo", dir=HERE) as src:
         src.write(f'import Experiment "{driver}";\nExperiment.run({args});\n')
@@ -73,9 +82,14 @@ def main(repo, *names):
     seen = set()
     failed = False
     experiments = json.loads((root / "experiments.json").read_text())
-    if (root / "standard" / "VERSION").read_text().strip() == "4":
+    if (root / "standard" / "VERSION").read_text().strip() != "6":
+        sys.exit("Expected consensus v6")
+    else:
         required = {
             "typecheck": ("typecheck", None),
+            "typecheck-rename-8": ("rename", None),
+            "typecheck-rename-17": ("rename", None),
+            "typecheck-scope": ("scope", None),
             "listtree-list": ("listtree", "list"),
             "listtree-tree": ("listtree", "tree"),
             "mergesort-list": ("listtree", "sort-list"),
@@ -83,18 +97,22 @@ def main(repo, *names):
         }
         actual = {e["name"]: (e["kind"], e.get("mode")) for e in experiments}
         if len(actual) != len(experiments) or not required.items() <= actual.items():
-            sys.exit("Incomplete, duplicate or misconfigured v4 experiments")
+            sys.exit("Incomplete, duplicate or misconfigured v6 experiments")
 
     for ex in experiments:
         name = ex["name"]
         if names and name not in names:
             continue
         seen.add(name)
+        if ex["kind"] in ("rename", "scope"):
+            continue
         with tempfile.TemporaryDirectory() as tmp:
             run(ex, pathlib.Path(tmp))
             ok, report, summary = compare.against_standard(ex, tmp, str(root / "standard"))
             print(report, flush=True)
             failed |= not ok or summary.get("motoko") != "agrees"
+    import portable
+    portable.verify("motoko", portable_batch, names)
     return failed or not seen or bool(set(names)-seen)
 
 
