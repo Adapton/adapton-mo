@@ -71,6 +71,33 @@ module {
     var stack : List<Frame<V>> = null;
     let counters = P.Array_init<Nat>(6,0);
     let logging = switch sink { case null false; case _ true };
+    // Scan on demand only. Include inactive records still reachable from a slot.
+    public func readerStats() : { live : Nat; obsolete : Nat } {
+      var live = 0;
+      var obsolete = 0;
+      for (bucket in buckets.values()) {
+        var slots = bucket;
+        label scan loop {
+          switch slots {
+            case null break scan;
+            case (?(s,rest)) {
+              slots := rest;
+              var es = s.readers;
+              label readers loop {
+                switch es {
+                  case null break readers;
+                  case (?(e,tail)) {
+                    if (e.live) live += 1 else obsolete += 1;
+                    es := tail
+                  }
+                }
+              }
+            }
+          }
+        }
+      };
+      { live; obsolete }
+    };
     func slot(x : Text) : Slot<V> {
       let i = P.nat32ToNat(P.hashBlob(P.encodeUtf8(x))) % buckets.size();
       var rest = buckets[i];
@@ -244,7 +271,32 @@ module {
       loop {
         switch es {
           case null return;
-          case (?(e,rest)) { e.live := false; edgeEvent("removeEdge",e); es := rest }
+          case (?(e,rest)) {
+            e.live := false;
+            if (not logging) {
+              let target = slot(e.dst.0);
+              var prefix : List<Edge<V>> = null;
+              var tail = target.readers;
+              label find loop {
+                switch tail {
+                  case null break find;
+                  case (?(r,more)) {
+                    tail := more;
+                    if (r.id == e.id) break find;
+                    prefix := ?(r,prefix)
+                  }
+                }
+              };
+              label restore loop {
+                switch prefix {
+                  case null break restore;
+                  case (?(r,more)) { tail := ?(r,tail); prefix := more }
+                }
+              };
+              target.readers := tail
+            };
+            edgeEvent("removeEdge",e); es := rest
+          }
         }
       }
     };
