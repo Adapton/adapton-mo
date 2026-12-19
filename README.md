@@ -30,15 +30,13 @@ must distinguish different bodies and varying captures under that name.
 Use immutable values with structural equality. Keep evaluation synchronous
 and deterministic. The engine traps on cycles and invalid reads.
 
-## Install v0.1.0
-
-The original release targets [Adapton consensus v4](https://github.com/Adapton/adapton-consensus/tree/v4).
+## Install from source
 
 For a local checkout, use the package mapping below and
 `import A "mo:adapton"` in your program.
 
 ```sh
-git clone --branch v0.1.0 --depth 1 https://github.com/Adapton/adapton-mo.git adapton-mo
+git clone --depth 1 https://github.com/Adapton/adapton-mo.git adapton-mo
 moc --package adapton adapton-mo/src --check Main.mo
 ```
 
@@ -73,7 +71,7 @@ crossover through edit 16. The last four columns are total milliseconds at edit 
 This [benchmark](bench/) uses a balanced merge tree with 256-value leaves.
 It follows the [Rust crossover plots](https://github.com/Adapton/adapton-rs#crossover-plots)
 in presentation. The fixed blocks and point replacements differ from report 94
-and the v4 consensus experiments. Prefix comparisons combine reduced demand
+and the shared consensus experiments. Prefix comparisons combine reduced demand
 and reuse. Only the full-output comparison asks both strategies for the same result.
 
 <details>
@@ -110,6 +108,15 @@ The plot script regenerates the SVGs and prints the replacement table rows.
 
 ## Checks
 
+CI uses [`consensus-ref`](consensus-ref) to select the [adapton-consensus](https://github.com/Adapton/adapton-consensus) checkout.
+Run the shared experiments with that checkout to reproduce the check. The checker compares
+outputs with fresh computations and normalized DCG histories with the standard.
+Timing and crossover points are measured separately.
+
+This port is a **Secondary** member. Once the Core implementations agree on a change,
+Secondary ports can advance independently by updating their reference and rerunning the checks.
+See the [adoption process](https://github.com/Adapton/adapton-consensus/blob/main/WORKFLOW.md) and [member status](https://github.com/Adapton/adapton-consensus/blob/main/members.json).
+
 Tested with Motoko 2.3.1, Python 3.12 and Wasmtime 51.0.0 on Linux.
 
 ```sh
@@ -125,8 +132,6 @@ parameters, compiles it to WASI WebAssembly and runs it locally. It rejoins
 fragments from the bounded debug printer and groups the Motoko JSON records
 by part. The upstream checker compares the outputs and normalized histories.
 It selects Motoko in memory. The experiments receive no expected histories.
-CI follows `consensus-ref`. Initial validation used standard v4 at
-`13f25038fbc65cb9e0bd8f425cfeee2b8fafd87b`.
 
 The driver covers the small type-checking workload, balanced chunk merge
 sort and both list-tree edit paths with and without sorting. The engine is an in-memory research
@@ -139,18 +144,3 @@ The algorithms are adapted to Motoko from
 [adapton-rkt](https://github.com/Adapton/adapton-rkt) and the
 [shared drivers](https://github.com/Adapton/adapton-consensus).
 Apache-2.0, see LICENSE.
-
-## Consensus v6
-
-CI checks all eight manifest experiments and 155 general-chunking histories
-covering 4,499 demands. The native engine runs the rename, scope and grid
-programs supplied by the pinned consensus checkout. The checker compares
-outputs and histories independently. Timing has no pass threshold.
-
-Version 4 checks five experiments. The two tree-based sorts replace the
-original linear-scan merge sort, which remains available for v3. In
-`mergesort-tree` and `mergesort-list`, the reduction sorts each leaf
-chunk and lazily merges the two streams at each separator. Both modes
-apply the same 24 edits. One edits the input tree directly and the other
-edits the list that feeds it. The checker compares all 25 outputs per
-mode, the full normalized history, span placement and operation counts.
