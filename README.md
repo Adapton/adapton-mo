@@ -155,3 +155,18 @@ The algorithms are adapted to Motoko from
 [adapton-rkt](https://github.com/Adapton/adapton-rkt) and the
 [shared drivers](https://github.com/Adapton/adapton-consensus).
 Apache-2.0, see LICENSE.
+
+## Standard v8
+
+`countsV8()` snapshots the ten [direct counters](https://github.com/Adapton/adapton-consensus/blob/v8/standard/counts-v8.md).
+`counts()` and timed spans retain their original six positions. Use
+`resetCounts()` between windows. For timing alone call `setCounting(false)`
+before the first operation on an engine with no sink.
+
+With a history sink, call `checkpoint(root)` just after `force(root)`.
+Append the returned JSON object to a separate `checkpoints` array alongside
+events, nodes and edges. Each root has its own previous snapshot. Comparisons
+use the engine's equality on complete stored values. Keep them immutable.
+Without a sink, checkpoint capture returns `null`.
+
+Run `python3 tests/v8.py ../consensus` with the standard checked out at v8.
