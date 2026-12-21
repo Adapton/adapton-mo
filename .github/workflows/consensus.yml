@@ -35,14 +35,15 @@ jobs:
           tar xzf moc.tgz -C compiler
           echo "$PWD/compiler" >> "$GITHUB_PATH"
           python3 -m pip install wasmtime==51.0.0
-      - name: Require consensus v7
-        run: test "$(cat consensus/standard/VERSION)" = 7
+      - name: Require consensus v8
+        run: test "$(cat consensus/standard/VERSION)" = 8
       - working-directory: self
         shell: bash
         run: |
           moc -r tests/Smoke.mo
           if moc -r tests/Conflict.mo > "$RUNNER_TEMP/conflict.log" 2>&1; then exit 1; fi
           grep -F 'conflicting active writes' "$RUNNER_TEMP/conflict.log"
+          python3 tests/v8.py ../consensus
           python3 tests/check.py ../consensus | tee -a "$GITHUB_STEP_SUMMARY"
           printf 'import A "mo:adapton"; let _ = A.decimal;\n' > "$RUNNER_TEMP/Import.mo"
           moc --package adapton src --check "$RUNNER_TEMP/Import.mo"

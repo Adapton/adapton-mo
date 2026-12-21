@@ -82,8 +82,8 @@ def main(repo, *names):
     seen = set()
     failed = False
     experiments = json.loads((root / "experiments.json").read_text())
-    if (root / "standard" / "VERSION").read_text().strip() != "7":
-        sys.exit("Expected consensus v7")
+    if (root / "standard" / "VERSION").read_text().strip() != "8":
+        sys.exit("Expected consensus v8")
     else:
         required = {
             "typecheck": ("typecheck", None),
@@ -97,7 +97,7 @@ def main(repo, *names):
         }
         actual = {e["name"]: (e["kind"], e.get("mode")) for e in experiments}
         if len(actual) != len(experiments) or not required.items() <= actual.items():
-            sys.exit("Incomplete, duplicate or misconfigured v7 experiments")
+            sys.exit("Incomplete, duplicate or misconfigured v8 experiments")
 
     for ex in experiments:
         name = ex["name"]

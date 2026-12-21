@@ -69,8 +69,85 @@ module {
     var serial = 1000;
     var scope = "";
     var stack : List<Frame<V>> = null;
-    let counters = P.Array_init<Nat>(6,0);
+    let counters = P.Array_init<Nat>(10,0);
     let logging = switch sink { case null false; case _ true };
+    // A baseline belongs to a demand root. Keep immutable values and IDs,
+    // never a mutable node whose result may be replaced by the next edit.
+    type Sample<V> = { name : Text; version : Nat; value : ?V };
+    type Snapshot<V> = { var end : Nat; var rows : [var List<Sample<V>>] };
+    var baselines : List<(Text,Snapshot<V>)> = null;
+    var pending : ?Text = null;
+    var eventCount = 0;
+    var counting = true;
+    func bump(i : Nat) { if (counting) counters[i] += 1 };
+    public func countsV8() : [Nat] { P.Array_tabulate<Nat>(10,func i = counters[i]) };
+    public func resetCounts() { for (i in counters.keys()) counters[i] := 0 };
+    public func setCounting(enabled : Bool) {
+      if (logging and not enabled) P.trap("history requires counters");
+      counting := enabled
+    };
+    func baseline(root : Text) : Snapshot<V> {
+      var rest = baselines;
+      label scan loop {
+        switch rest {
+          case null break scan;
+          case (?((name,s),tail)) { if (name == root) return s; rest := tail }
+        }
+      };
+      let s : Snapshot<V> = { var end = 0; var rows = P.Array_init<List<Sample<V>>>(buckets.size(),null) };
+      baselines := ?((root,s),baselines);
+      s
+    };
+    func find(xs : List<Sample<V>>, x : Text) : ?Sample<V> {
+      var rest = xs;
+      loop {
+        switch rest {
+          case null return null;
+          case (?(s,tail)) { if (s.name == x) return ?s; rest := tail }
+        }
+      }
+    };
+    // Return a JSON record for the caller's optional checkpoints stream.
+    public func checkpoint(root : Text) : ?Text {
+      if (not logging) return null;
+      switch stack { case null {}; case _ P.trap("active demand") };
+      if (pending != ?root) P.trap("expected the last completed outer demand");
+      pending := null;
+      let prior = baseline(root);
+      let previous = if (prior.end == 0) "null" else decimal(prior.end);
+      let next = P.Array_init<List<Sample<V>>>(buckets.size(),null);
+      var rows = "";
+      for (i in buckets.keys()) {
+        var slots = buckets[i];
+        label scan loop {
+          let (s,tail) = switch slots { case null break scan; case (?pair) pair };
+          slots := tail;
+          let n = switch (s.node) { case null continue scan; case (?v) v };
+          let x = s.name;
+          let (kind,value) = switch (n.key) {
+            case (#cell v) ("cell",?v);
+            case (#thunk _) ("result",switch (n.result) {case null null; case (?(_,v)) ?v})
+          };
+          let old = find(prior.rows[i],x);
+          let before = switch old {case null "null"; case (?v) nid(x,v.version)};
+          let relation = switch (value,old) {
+            case (null,_) "unevaluated";
+            case (_,null) "new";
+            case (?v,?o) switch (o.value) {
+              case null "unknown";
+              case (?u) if (equal(u,v)) "same" else "changed"
+            }
+          };
+          next[i] := ?({name=x;version=n.version;value},next[i]);
+          if (rows != "") rows #= ",";
+          rows #= "{\"before\":" # before # ",\"after\":" # nid(x,n.version) #
+            ",\"kind\":" # quote(kind) # ",\"relation\":" # quote(relation) # "}"
+        }
+      };
+      prior.rows := next; prior.end := eventCount;
+      ?("{\"eventCount\":" # decimal(eventCount) # ",\"previousEventCount\":" # previous #
+        ",\"root\":" # nid(root,lookup(root).version) # ",\"comparisons\":[" # rows # "]}")
+    };
     // Scan on demand only. Include inactive records still reachable from a slot.
     public func readerStats() : { live : Nat; obsolete : Nat } {
       var live = 0;
@@ -113,7 +190,7 @@ module {
     func lookup(x : Text) : Node<V> {
       switch (slot(x).node) { case (?n) n; case null P.trap("unknown name: " # x) }
     };
-    func tick() : Nat { clock += 1; clock };
+    func tick() : Nat { if (logging) pending := null; clock += 1; clock };
     func tracking() : Bool { logging or (switch stack {case null false; case _ true}) };
     func same(a : Key<V>, b : Key<V>) : Bool {
       switch (a,b) {
@@ -132,6 +209,7 @@ module {
       }
     };
     func event(k : Text, fields : Text) {
+      if (logging) { eventCount += 1; pending := null };
       if (logging) record(#events,"\"type\":\"" # k # "\"," # fields)
     };
     func edgeEvent(k : Text,e : Edge<V>) {
@@ -186,7 +264,7 @@ module {
       event("timeBegin","\"span\":" # quote(name));
       let v = run();
       var s = "";
-      for (i in counters.keys()) {
+      for (i in before.keys()) {
         if (i > 0) s #= ",";
         s #= decimal(counters[i] - before[i])
       };
@@ -213,6 +291,7 @@ module {
       e
     };
     func mark(e : Edge<V>,b : Bool) {
+      if (e.src.1 != 0) bump(if (b) 6 else 7);
       e.dirty := b;
       edgeEvent(if (b) "edgeSignaled" else "edgeAligned",e);
       logEdge(e)
@@ -352,7 +431,7 @@ module {
         nodeEvent(if (poke) "pokeNode" else "addNode",(x,m))
       };
       if (not poke) {
-        counters[0] += 1;
+        bump(0);
         if (tracking()) edgeEvent("addEdge",link((x,lookup(x).version),#put k))
       };
       switch old { case (?_) { if (changed) signal(x,lookup(x)) }; case null {} }
@@ -369,7 +448,7 @@ module {
       let t = tick();
       let v = p(peek(x));
       if (tracking()) edgeEvent("addEdge",link((x,t),#get(v,p,description)));
-      counters[1] += 1;
+      bump(1);
       v
     };
     public func get(x : Text) : V { getAt(x,func(v : V) : V {v},"") };
@@ -379,7 +458,9 @@ module {
     public func memo(name : Text,key : Text,body : () -> V) : V { force(thunk(name,key,body)) };
     public func force(x : Text) : V {
       let v = demand(x,null);
-      counters[2] += 1; v
+      bump(2);
+      if (logging) { switch stack {case null pending := ?x; case _ {}} };
+      v
     };
     func dirty(xs : List<Edge<V>>) : Bool {
       var es = xs;
@@ -399,6 +480,7 @@ module {
             es := rest;
             if (not e.live) return false;
             if (e.dirty) {
+              bump(9);
               let x = e.dst.0;
               let ok = switch (e.action) {
                 case (#force (?seen)) equal(seen,demand(x,?e)) and not dirty(lookup(x).trace);
@@ -428,19 +510,20 @@ module {
       if (logging) event("forceBegin","\"edgeId\":" # decimal(e.id) #
         (switch cached { case null ",\"cacheMiss\":true"; case (?(m,_)) ",\"cacheHit\":" # decimal(m) }));
       switch cached {
-        case null { counters[3] += 1 };
+        case null { bump(3) };
         case (?(_,v)) {
           let stale = dirty(n.trace);
           if (stale) nodeEvent("repairBegin",id);
           if (not stale or repair(n.trace)) {
+            if (stale) bump(8);
             if (stale) event("repairEnd","\"nodeId\":" # nid(id) # ",\"outcome\":\"aligned\"");
-            edgeEvent("forceEnd",e); counters[5] += 1; return v
+            edgeEvent("forceEnd",e); bump(5); return v
           };
           unlink(n.trace);
           n.trace := null; n.result := null; n.version := tick();
           logNode(x,n); nodeEvent("addNode",(x,n.version));
           event("repairEnd","\"nodeId\":" # nid(id) # ",\"outcome\":\"reevaluated\"");
-          counters[4] += 1
+          bump(4)
         }
       };
       let start = clock;
