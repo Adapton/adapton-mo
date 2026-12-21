@@ -1,6 +1,6 @@
 [package]
 name = "adapton"
-version = "0.1.0"
+version = "0.2.0"
 description = "Named incremental computation with explicit demand in Motoko"
 repository = "https://github.com/Adapton/adapton-mo"
 license = "Apache-2.0"
