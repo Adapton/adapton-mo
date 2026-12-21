@@ -1,5 +1,7 @@
 # adapton-mo
 
+[Run the type checker and explore the experiment drivers](EXAMPLES.md)
+
 A Motoko library for named incremental computation. A graph lives in a
 single `Engine<V>`. Use a variant for `V` when the graph contains several
 kinds of values. The library needs only the compiler's primitive module.
