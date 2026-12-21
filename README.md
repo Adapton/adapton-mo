@@ -5,7 +5,7 @@ single `Engine<V>`. Use a variant for `V` when the graph contains several
 kinds of values. The library needs only the compiler's primitive module.
 
 ```motoko
-import A "src/lib";
+import A "mo:adapton";
 
 let g = A.Engine<Nat>(func(a,b) = a == b, A.decimal, null);
 let x = g.cell("x", 20);
@@ -29,6 +29,17 @@ Keep the kind and type of each name consistent. A thunk's explicit key
 must distinguish different bodies and varying captures under that name.
 Use immutable values with structural equality. Keep evaluation synchronous
 and deterministic. The engine traps on cycles and invalid reads.
+
+## Use with Mops
+
+For a local dependency, clone this repository alongside your project and add
+`adapton = "../adapton-mo"` under `[dependencies]` in your project’s
+`mops.toml`. Run `mops install`. The module import above
+also works with the direct compiler mapping below.
+
+To check a release from this repository, run `mops publish --dry-run`.
+The package test runs the example above. The separate consensus tests cover
+the complete histories. See [the test workflow](https://github.com/Adapton/adapton-mo/blob/main/.github/workflows/consensus.yml).
 
 ## Install from source
 
