@@ -63,6 +63,9 @@ module {
 
   // An optional sink receives immutable JSON records as they occur.
   // Omit the sink to retain only the graph and the operational counters.
+  public type Observer<V> = { value : () -> ?V; release : () -> () };
+  public type StandingGroup<V> = { observe : Text -> Observer<V>; stabilize : () -> () };
+
   public class Engine<V>(equal : (V,V) -> Bool, show : V -> Text, sink : ?Sink) {
     let buckets = P.Array_init<List<Slot<V>>>(4093,null);
     var clock = 0;
@@ -456,6 +459,62 @@ module {
       let x = call(scope,name); allocate(x,#thunk key,?body,false); x
     };
     public func memo(name : Text,key : Text,body : () -> V) : V { force(thunk(name,key,body)) };
+    // Editor registrations are independent of the engine's node and edge IDs.
+    public func standingGroup() : StandingGroup<V> {
+      var live : List<(Nat, Text)> = null;
+      var serialNumber = 0;
+      func editor() {
+        switch stack { case null {}; case _ P.trap("expected an editor operation") }
+      };
+      object {
+        public func observe(root : Text) : Observer<V> {
+          editor();
+          ignore force(root);
+          serialNumber += 1;
+          let id = serialNumber;
+          live := ?((id, root), live);
+          var active = true;
+          object {
+            public func value() : ?V {
+              editor();
+              if (active) ?force(root) else null
+            };
+            public func release() {
+              editor();
+              if (active) {
+                active := false;
+                var kept : List<(Nat, Text)> = null;
+                var rest = live;
+                label scan loop {
+                  switch rest {
+                    case null break scan;
+                    case (?(entry, tail)) {
+                      if (entry.0 != id) kept := ?(entry, kept);
+                      rest := tail
+                    }
+                  }
+                };
+                live := reverse(kept)
+              }
+            }
+          }
+        };
+        public func stabilize() {
+          editor();
+          var rest = reverse(live);
+          label deliver loop {
+            switch rest {
+              case null break deliver;
+              case (?(entry, tail)) {
+                ignore force(entry.1);
+                rest := tail
+              }
+            }
+          }
+        }
+      }
+    };
+
     public func force(x : Text) : V {
       let v = demand(x,null);
       bump(2);
