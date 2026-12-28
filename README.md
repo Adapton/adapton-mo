@@ -169,4 +169,10 @@ events, nodes and edges. Each root has its own previous snapshot. Comparisons
 use the engine's equality on complete stored values. Keep them immutable.
 Without a sink, checkpoint capture returns `null`.
 
-Run `python3 tests/v8.py ../consensus` with the standard checked out at v8.
+Run `python3 tests/v8.py ../consensus` with the standard checked out at v9.
+
+## Standing Demand (v9)
+
+Create a group with `let g = engine.standingGroup()`. In the editor, `let h = g.observe(root)` forces a named thunk immediately. After edits, `g.stabilize()` forces live registrations in order, including duplicates. `h.value()` forces the root even before stabilization and returns `null` after `h.release()`. Release is idempotent and ordinary `engine.force(root)` still works. Start a fresh session after a failed demand.
+
+[Replay](tests/v9.py) compares both [v9 scripts](https://github.com/Adapton/adapton-consensus/tree/v9/experiments/standing) to ordinary forces.

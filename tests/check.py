@@ -35,10 +35,10 @@ def portable_batch(dirs):
         evaluate("Portable", json.dumps((d / "program").read_text()), d)
 
 
-def evaluate(driver, args, d):
+def execute(driver, args, d, entry="run"):
     binary = d / "experiment.wasm"
     with tempfile.NamedTemporaryFile(mode="w", suffix=".mo", dir=HERE) as src:
-        src.write(f'import Experiment "{driver}";\nExperiment.run({args});\n')
+        src.write(f'import Experiment "{driver}";\nExperiment.{entry}({args});\n')
         src.flush()
         subprocess.run(["moc", "-wasi-system-api", "-o", binary, src.name], check=True)
     config = wasm.Config()
@@ -53,6 +53,10 @@ def evaluate(driver, args, d):
     store.set_wasi(wasi)
     module_instance = linker.instantiate(store, module)
     module_instance.exports(store)["_start"](store)
+
+
+def evaluate(driver, args, d):
+    execute(driver, args, d)
     # Only demultiplex the streams. Record fields and order come from Motoko.
     streams = {"E": "events", "N": "nodes", "D": "edges"}
     history = {key: [] for key in streams.values()}
@@ -82,8 +86,8 @@ def main(repo, *names):
     seen = set()
     failed = False
     experiments = json.loads((root / "experiments.json").read_text())
-    if (root / "standard" / "VERSION").read_text().strip() != "8":
-        sys.exit("Expected consensus v8")
+    if (root / "standard" / "VERSION").read_text().strip() != "9":
+        sys.exit("Expected consensus v9")
     else:
         required = {
             "typecheck": ("typecheck", None),
@@ -97,7 +101,7 @@ def main(repo, *names):
         }
         actual = {e["name"]: (e["kind"], e.get("mode")) for e in experiments}
         if len(actual) != len(experiments) or not required.items() <= actual.items():
-            sys.exit("Incomplete, duplicate or misconfigured v8 experiments")
+            sys.exit("Incomplete, duplicate or misconfigured v9 experiments")
 
     for ex in experiments:
         name = ex["name"]
