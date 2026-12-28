@@ -1,7 +1,7 @@
 """Replay the two v9 checker programs with and without Standing."""
 import json
 from pathlib import Path
-import subprocess
+from check import execute
 import sys
 import tempfile
 
@@ -59,14 +59,10 @@ def run(ex, commands, automatic):
     edits = ','.join(f'({i},"{k}")' for i,k in ex['edits'])
     cmds = json.dumps([cmd.split()[0] for cmd in commands])
     big = json.dumps(ex['shape']=='large')
-    with tempfile.NamedTemporaryFile(dir=here, mode='w', suffix='.mo') as f:
-        f.write('import T "Typecheck";\n')
-        f.write(f'T.replay({ex["n"]},{ex["k"]},[{edits}],{big},{cmds},{json.dumps(automatic)});')
-        f.flush()
-        p = subprocess.run(['moc','-r',f.name], text=True, capture_output=True)
-        if p.returncode:
-            raise RuntimeError(p.stderr)
-        return p.stdout
+    args = f'{ex["n"]},{ex["k"]},[{edits}],{big},{cmds},{json.dumps(automatic)}'
+    with tempfile.TemporaryDirectory() as tmp:
+        execute('Typecheck', args, Path(tmp), entry='replay')
+        return (Path(tmp) / 'records').read_text()
 
 
 for ex, policy, commands, expected in plans():

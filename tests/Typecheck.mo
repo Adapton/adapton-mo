@@ -185,7 +185,7 @@ module {
     var handle : ?A.Observer<V> = null;
     var live = false;
     var index = 0;
-    func capture(r : Text) { P.debugPrint(C.un(g.checkpoint(r))) };
+    func capture(r : Text) { C.send(C.un(g.checkpoint(r))) };
     for (cmd in commands.values()) {
       switch cmd {
         case "observe" {
