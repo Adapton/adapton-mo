@@ -40,6 +40,7 @@ jobs:
       - working-directory: self
         shell: bash
         run: |
+          moc -r test/consumer.test.mo
           moc -r tests/Smoke.mo
           if moc -r tests/Conflict.mo > "$RUNNER_TEMP/conflict.log" 2>&1; then exit 1; fi
           grep -F 'conflicting active writes' "$RUNNER_TEMP/conflict.log"
@@ -49,6 +50,15 @@ jobs:
           python3 tests/check.py ../consensus | tee -a "$GITHUB_STEP_SUMMARY"
           printf 'import A "mo:adapton"; let _ = A.decimal;\n' > "$RUNNER_TEMP/Import.mo"
           moc --package adapton src --check "$RUNNER_TEMP/Import.mo"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check Mops package
+        working-directory: self
+        run: |
+          npm install -g ic-mops@3.9.0
+          mops install
+          mops publish --dry-run
   tag:
     needs: consensus
     if: >-
