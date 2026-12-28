@@ -1,0 +1,27 @@
+name: Publish GitHub release v0.3.0
+on:
+  push:
+    branches: [release/github-v0.3.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the tested merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Adapton/adapton-mo
+          TARGET: 93301bde4e6ee952c8f04e45c52d8263fb7f642f
+        run: |
+          test "$(gh api repos/$GH_REPO/commits/main --jq .sha)" = "$TARGET"
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          Adapton standard v9 adds Standing Demand. Observe ordinary roots, stabilize live registrations after edits and release handles independently. Existing explicit demands remain available. This release also includes the v8 direct repair counters and per-root settled history checkpoints.
+          
+          Motoko 2.3.1. Import `mo:adapton` using the package mapping in the [README](https://github.com/Adapton/adapton-mo/blob/v0.3.0/README.md).
+          
+          [Verified test run](https://github.com/Adapton/adapton-mo/actions/runs/52329657418)
+          NOTES
+          gh release create v0.3.0 --target "$TARGET" --title "adapton-mo v0.3.0 · Adapton standard v9" --notes-file "$RUNNER_TEMP/notes.md"
+          test "$(gh api repos/$GH_REPO/commits/v0.3.0 --jq .sha)" = "$TARGET"
+          gh release view v0.3.0 --json url,isDraft,isPrerelease,targetCommitish
