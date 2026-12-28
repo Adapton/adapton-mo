@@ -1,7 +1,7 @@
 [package]
 name = "adapton"
-version = "0.2.0"
-description = "Named incremental computation with explicit demand in Motoko"
+version = "0.3.0"
+description = "Named incremental computation with explicit and standing demand (Adapton v9)"
 repository = "https://github.com/Adapton/adapton-mo"
 license = "Apache-2.0"
 keywords = ["incremental", "memoization", "adapton"]

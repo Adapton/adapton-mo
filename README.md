@@ -1,6 +1,6 @@
 # adapton-mo
 
-A Motoko library for named incremental computation. A graph lives in a
+Version 0.3.0 supports [Adapton standard v9](https://github.com/Adapton/adapton-consensus/blob/v9/standard/standing-v9.md) with Standing Demand, direct repair counters and settled checkpoints. A graph lives in a
 single `Engine<V>`. Use a variant for `V` when the graph contains several
 kinds of values. The library needs only the compiler's primitive module.
 
@@ -32,7 +32,8 @@ and deterministic. The engine traps on cycles and invalid reads.
 
 ## Use with Mops
 
-For a local dependency, clone this repository alongside your project and add
+To install from the registry once published, run `mops add adapton@0.3.0`.
+For a pinned source install, check out `v0.3.0` alongside your project and add
 `adapton = "../adapton-mo"` under `[dependencies]` in your project’s
 `mops.toml`. Run `mops install`. The module import above
 also works with the direct compiler mapping below.
@@ -47,7 +48,7 @@ For a local checkout, use the package mapping below and
 `import A "mo:adapton"` in your program.
 
 ```sh
-git clone --depth 1 https://github.com/Adapton/adapton-mo.git adapton-mo
+git clone --branch v0.3.0 --depth 1 https://github.com/Adapton/adapton-mo.git adapton-mo
 moc --package adapton adapton-mo/src --check Main.mo
 ```
 
