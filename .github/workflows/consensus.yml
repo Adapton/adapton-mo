@@ -45,6 +45,7 @@ jobs:
           grep -F 'conflicting active writes' "$RUNNER_TEMP/conflict.log"
           python3 tests/v8.py ../consensus
           python3 tests/v9.py ../consensus
+          python3 tests/mixed.py ../consensus
           python3 tests/check.py ../consensus | tee -a "$GITHUB_STEP_SUMMARY"
           printf 'import A "mo:adapton"; let _ = A.decimal;\n' > "$RUNNER_TEMP/Import.mo"
           moc --package adapton src --check "$RUNNER_TEMP/Import.mo"
