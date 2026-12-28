@@ -1,0 +1,21 @@
+name: Mops registry preflight
+on:
+  push:
+    branches: [release/mops-preflight-v9]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check publisher configuration
+        env:
+          HAS_PEM: ${{ secrets.MOPS_IDENTITY_PEM != '' }}
+          HAS_IDENTITY: ${{ secrets.MOPS_IDENTITY != '' }}
+          HAS_KEY: ${{ secrets.MOPS_PEM != '' }}
+        run: echo "Publisher configuration pem=$HAS_PEM identity=$HAS_IDENTITY key=$HAS_KEY"
+      - run: npm install -g ic-mops@3.9.0
+      - run: mops info adapton
